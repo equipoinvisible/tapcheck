@@ -1,0 +1,12 @@
+{
+  "name": "tapcheck",
+  "version": "0.1.0",
+  "description": "Taps through your web app at 7 phone sizes and reports covered buttons, clipped text, overflow, tiny targets, low contrast and dead taps. Zero dependencies.",
+  "type": "module",
+  "bin": { "tapcheck": "tapcheck.mjs" },
+  "files": ["tapcheck.mjs", "README.md", "LICENSE"],
+  "scripts": { "demo": "node tapcheck.mjs --site demo --out report --phones quick", "test": "node test.mjs" },
+  "engines": { "node": ">=22" },
+  "keywords": ["testing", "mobile", "responsive", "accessibility", "tap-targets", "monkey-testing", "chrome", "cdp", "ai-agents"],
+  "license": "MIT"
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Corner Bakery</title>
+<!-- A small shop page with one bug of each kind, so you can see what tapcheck reports. -->
+<style>
+  :root { --bg:#fffaf2; --fg:#2b2118; --card:#fff; --accent:#a3441b }
+  @media (prefers-color-scheme:dark) { :root { --bg:#1c1713; --fg:#f6ecdf; --card:#2a221c; --accent:#f2a071 } }
+  * { box-sizing:border-box } body { margin:0; font:16px/1.5 system-ui; background:var(--bg); color:var(--fg) }
+  header, main { padding:16px } h1 { margin:0; font-size:28px }
+  .card { background:var(--card); border-radius:14px; padding:14px; margin:12px 0 }
+  button { font:inherit; padding:12px 16px; border-radius:10px; border:0; background:var(--accent); color:var(--bg) }
+  .tiny { padding:2px 6px; font-size:12px }                                   /* too small */
+  .faint { color:#b9ad9f }                                                    /* low contrast in light mode */
+  .clip { width:150px; overflow:hidden; white-space:nowrap }                  /* clipped text */
+  .wide { width:420px }                                                       /* overflows small phones */
+  .cart { position:relative; height:52px } .cart .badge { position:absolute; inset:0 60% 0 0; background:var(--card) } /* covers a button */
+</style>
+<header><h1>Corner Bakery</h1><p class="faint">Fresh every morning at 7</p></header>
+<main>
+  <div class="card"><b>Sourdough</b><p class="clip">Baked for 45 minutes in a stone oven</p><button onclick="add('Sourdough')">Add to cart</button> <button class="tiny" onclick="add('Half loaf')">Half</button></div>
+  <div class="card wide"><b>Cinnamon rolls</b><p>Box of six, still warm.</p><button onclick="add('Rolls')">Add to cart</button></div>
+  <div class="card"><div class="cart"><button onclick="show()">Open cart</button><span class="badge"></span></div><p id="cart">Your cart is empty.</p></div>
+  <div class="card"><button>Subscribe</button> <button onclick="total.price()">Checkout</button></div>
+</main>
+<script>
+  const items = [];
+  function add(name) { items.push(name); show(); }
+  function show() { document.getElementById('cart').textContent = items.length ? items.join(', ') : 'Your cart is empty.'; }
+</script>
+</html>
