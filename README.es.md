@@ -4,7 +4,7 @@
 
 **Tu app funciona en tu celular. ¿Funciona en los otros seis?**
 
-La interfaz está en inglés por ahora.
+Habla español e inglés: usa el idioma de tu sistema, o agrega `--lang es` o `--lang en`.
 
 tapcheck abre tu app web en un Chrome oculto en 7 tamaños de celular, en modo claro y oscuro, la toca por todos lados como alguien impaciente y te entrega un reporte con fotos.
 
