@@ -1,5 +1,7 @@
 # tapcheck
 
+**English** · [Español](README.es.md)
+
 **Your app works on your phone. Does it work on the other six?**
 
 tapcheck opens your web app in a hidden Chrome at 7 phone sizes, in light and dark mode, taps through it like an impatient person, and hands you a report with photos.
