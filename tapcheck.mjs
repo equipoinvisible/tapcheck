@@ -1,3 +1,6 @@
+#!/usr/bin/env node
+const pos = process.argv.indexOf("--lang");
+const es = /^es/i.test((pos < 0 ? "" : process.argv.splice(pos, 2)[1]) || Intl.DateTimeFormat().resolvedOptions().locale);
 /*
  * tapcheck: a thumb-first tester for web apps at real phone sizes.
  * Drives a hidden Chrome over CDP (Node 22+, zero dependencies), blocks external network,
@@ -33,25 +36,25 @@ const HOSTS_PERMITIDOS = new Set([
 
 const CATALOGO_CELULARES = [
   { id: "iphone-se-320", nombre: "iPhone SE 320×568", ancho: 320, alto: 568, letraGrande: false, rapido: false },
-  { id: "android-360", nombre: "Small Android 360×740", ancho: 360, alto: 740, letraGrande: true, rapido: true },
+  { id: "android-360", nombre: (es ? "Android chico 360×740" : "Small Android 360×740"), ancho: 360, alto: 740, letraGrande: true, rapido: true },
   { id: "iphone-se-375", nombre: "iPhone SE 375×667", ancho: 375, alto: 667, letraGrande: false, rapido: false },
   { id: "iphone-390", nombre: "iPhone 390×844", ancho: 390, alto: 844, letraGrande: true, rapido: true },
   { id: "android-412", nombre: "Android 412×915", ancho: 412, alto: 915, letraGrande: false, rapido: false },
   { id: "iphone-430", nombre: "iPhone 430×932", ancho: 430, alto: 932, letraGrande: false, rapido: true },
-  { id: "tableta-768", nombre: "Tablet 768×1024", ancho: 768, alto: 1024, letraGrande: false, rapido: false },
+  { id: "tableta-768", nombre: (es ? "Tableta 768×1024" : "Tablet 768×1024"), ancho: 768, alto: 1024, letraGrande: false, rapido: false },
 ];
 
 const TEMAS = ["claro", "oscuro"];
 
 // Orden exigido en el informe: de lo más grave a lo dudoso.
 const TIPOS_FALLO = [
-  { clave: "error", etiqueta: "Errors", singular: "Error" },
-  { clave: "tapado", etiqueta: "Covered", singular: "Covered button" },
-  { clave: "cortado", etiqueta: "Clipped", singular: "Clipped text" },
-  { clave: "se_sale", etiqueta: "Overflow", singular: "Overflows to the right" },
-  { clave: "chico", etiqueta: "Too small", singular: "Tap target too small" },
-  { clave: "contraste", etiqueta: "Contrast", singular: "Low contrast" },
-  { clave: "dudoso", etiqueta: "Dead taps", singular: "Tap that does nothing" },
+  { clave: "error", ...(es ? {etiqueta: "Errores", singular: "Error"} : {etiqueta: "Errors", singular: "Error"}) },
+  { clave: "tapado", ...(es ? {etiqueta: "Tapados", singular: "Botón tapado"} : {etiqueta: "Covered", singular: "Covered button"}) },
+  { clave: "cortado", ...(es ? {etiqueta: "Cortados", singular: "Texto cortado"} : {etiqueta: "Clipped", singular: "Clipped text"}) },
+  { clave: "se_sale", ...(es ? {etiqueta: "Se sale", singular: "Se sale por la derecha"} : {etiqueta: "Overflow", singular: "Overflows to the right"}) },
+  { clave: "chico", ...(es ? {etiqueta: "Chicos", singular: "Botón chico"} : {etiqueta: "Too small", singular: "Tap target too small"}) },
+  { clave: "contraste", ...(es ? {etiqueta: "Contraste", singular: "Contraste bajo"} : {etiqueta: "Contrast", singular: "Low contrast"}) },
+  { clave: "dudoso", ...(es ? {etiqueta: "Dudosos", singular: "Dudoso (no hace nada)"} : {etiqueta: "Dead taps", singular: "Tap that does nothing"}) },
 ];
 
 const ORDEN_TIPO = new Map(TIPOS_FALLO.map((t, i) => [t.clave, i]));
@@ -124,7 +127,7 @@ function instalarManejadoresSalida() {
   };
   process.on("SIGINT", () => salir(130, "\nInterrumpido (Ctrl+C). Cerrando Chrome y limpiando perfiles..."));
   process.on("SIGTERM", () => salir(143, "\nDetenido. Cerrando Chrome y limpiando perfiles..."));
-  process.on("uncaughtException", (err) => salir(1, `Unexpected error: ${err?.message || err}`));
+  process.on("uncaughtException", (err) => salir(1, (es ? `Error inesperado: ${err?.message || err}` : `Unexpected error: ${err?.message || err}`)));
   process.on("unhandledRejection", (err) => salir(1, `Promesa rechazada: ${err?.message || err}`));
 }
 
@@ -186,7 +189,7 @@ function buscarChrome() {
   for (const ruta of candidatos) {
     if (fs.existsSync(ruta)) return ruta;
   }
-  throw new Error("Chrome was not found. Install it or set CHROME_PATH.");
+  throw new Error((es ? "No se encontró Chrome instalado en las rutas esperadas." : "Chrome was not found. Install it or set CHROME_PATH."));
 }
 
 // ============================================================================
@@ -205,9 +208,11 @@ function leerArgumentos(argv) {
   };
 
   const uso = [
-    "Usage:",
+    ...(es ? [    "Uso:",
+    "  tapcheck --site <carpeta o http://127.0.0.1:puerto> --out <carpeta>",
+    "    [--steps 60] [--seed 7] [--setup archivo.js] [--routes /,/entreno] [--phones all|quick]",] : [    "Usage:",
     "  tapcheck --site <folder or http://127.0.0.1:port> --out <folder>",
-    "    [--steps 60] [--seed 7] [--setup file.js] [--routes /,/settings] [--phones all|quick]",
+    "    [--steps 60] [--seed 7] [--setup file.js] [--routes /,/settings] [--phones all|quick]",]), "[--lang es|en]",
   ].join("\n");
 
   for (let i = 0; i < argv.length; i++) {
@@ -217,13 +222,13 @@ function leerArgumentos(argv) {
       process.exit(0);
     }
     if (!arg.startsWith("--")) {
-      throw new Error(`Unknown argument: ${arg}\n${uso}`);
+      throw new Error((es ? `Argumento desconocido: ${arg}\n${uso}` : `Unknown argument: ${arg}\n${uso}`));
     }
     const eq = arg.indexOf("=");
     const clave = eq >= 0 ? arg.slice(2, eq) : arg.slice(2);
     const valor = eq >= 0 ? arg.slice(eq + 1) : argv[++i];
     if (valor === undefined || (eq < 0 && valor.startsWith("--"))) {
-      throw new Error(`Missing value for --${clave}\n${uso}`);
+      throw new Error((es ? `Falta valor para --${clave}\n${uso}` : `Missing value for --${clave}\n${uso}`));
     }
 
     switch (clave) {
@@ -235,13 +240,13 @@ function leerArgumentos(argv) {
         break;
       case "steps": {
         const n = Number(valor);
-        if (!Number.isInteger(n) || n < 0) throw new Error("--steps must be an integer of 0 or more.");
+        if (!Number.isInteger(n) || n < 0) throw new Error((es ? "--steps debe ser un entero mayor o igual a 0." : "--steps must be an integer of 0 or more."));
         opts.pasos = n;
         break;
       }
       case "seed": {
         const n = Number(valor);
-        if (!Number.isFinite(n)) throw new Error("--seed must be a number.");
+        if (!Number.isFinite(n)) throw new Error((es ? "--seed debe ser un número." : "--seed must be a number."));
         opts.semilla = Math.trunc(n);
         break;
       }
@@ -254,23 +259,23 @@ function leerArgumentos(argv) {
           .map((r) => r.trim())
           .filter(Boolean)
           .map((r) => (r.startsWith("/") ? r : `/${r}`));
-        if (!lista.length) throw new Error("--routes cannot be empty.");
+        if (!lista.length) throw new Error((es ? "--routes no puede estar vacío." : "--routes cannot be empty."));
         opts.rutas = lista;
         break;
       }
       case "phones":
         if (valor !== "all" && valor !== "quick") {
-          throw new Error('--phones must be "all" or "quick".');
+          throw new Error((es ? '--phones debe ser "all" o "quick".' : '--phones must be "all" or "quick".'));
         }
         opts.celulares = valor;
         break;
       default:
-        throw new Error(`Unknown option: --${clave}\n${uso}`);
+        throw new Error((es ? `Opción no reconocida: --${clave}\n${uso}` : `Unknown option: --${clave}\n${uso}`));
     }
   }
 
   if (!opts.sitio || !opts.salida) {
-    throw new Error(`--site and --out are required.\n${uso}`);
+    throw new Error((es ? `Faltan --site y/o --out.\n${uso}` : `--site and --out are required.\n${uso}`));
   }
   return opts;
 }
@@ -284,7 +289,7 @@ async function prepararSitio(sitio) {
     const u = new URL(sitio);
     // Seguridad: impedir apuntar por error a una web publicada o servidor real.
     if (u.hostname !== "127.0.0.1") {
-      throw new Error("For safety, --site only accepts a local folder or a http://127.0.0.1:<port> URL.");
+      throw new Error((es ? "Por seguridad, --site solo acepta una carpeta local o una URL en http://127.0.0.1:<puerto>." : "For safety, --site only accepts a local folder or a http://127.0.0.1:<port> URL."));
     }
     const rutaBase = u.pathname === "/" ? "" : u.pathname.replace(/\/+$/, "");
     return {
@@ -296,7 +301,7 @@ async function prepararSitio(sitio) {
 
   const raiz = path.resolve(sitio);
   if (!fs.existsSync(raiz) || !fs.statSync(raiz).isDirectory()) {
-    throw new Error(`The --site folder does not exist: ${raiz}`);
+    throw new Error((es ? `La carpeta de --site no existe: ${raiz}` : `The --site folder does not exist: ${raiz}`));
   }
 
   // Reusa el encabezado CSP de _headers si el sitio trae uno. Una carpeta con regla propia usa la suya.
@@ -318,14 +323,14 @@ async function prepararSitio(sitio) {
       rutaUrl = decodeURIComponent((req.url || "/").split("?")[0]);
     } catch {
       res.statusCode = 400;
-      return res.end("Invalid URL");
+      return res.end((es ? "URL inválida" : "Invalid URL"));
     }
 
     let archivo = path.resolve(raiz, "." + (rutaUrl.startsWith("/") ? rutaUrl : "/" + rutaUrl));
     // Evitar que peticiones con ".." salgan de la carpeta del sitio.
     if (archivo !== raiz && !archivo.startsWith(raiz + path.sep)) {
       res.statusCode = 403;
-      return res.end("Prohibido");
+      return res.end(es ? "Prohibido" : "Forbidden");
     }
 
     if (fs.existsSync(archivo) && fs.statSync(archivo).isDirectory()) {
@@ -340,7 +345,7 @@ async function prepararSitio(sitio) {
         archivo = path.join(raiz, "index.html");
       } else {
         res.statusCode = 404;
-        return res.end("No encontrado");
+        return res.end(es ? "No encontrado" : "Not found");
       }
     }
 
@@ -348,6 +353,8 @@ async function prepararSitio(sitio) {
     if (regla) res.setHeader("content-security-policy", regla.csp);
     const ext = path.extname(archivo).toLowerCase();
     res.setHeader("content-type", TIPOS_MIME[ext] || "application/octet-stream");
+    if (archivo === path.join(import.meta.dirname, "demo", "index.html"))
+      return res.end(fs.readFileSync(archivo, "utf8").replace("<html ", `<html data-lang="${es ? "es" : "en"}" `));
     res.end(fs.readFileSync(archivo));
   });
 
@@ -412,12 +419,12 @@ async function abrirChromeOculto(chromePath) {
 
   const wsNavegador = await new Promise((resolve, reject) => {
     let acumulado = "";
-    const temporizador = setTimeout(() => reject(new Error("Chrome took too long to open.")), 20_000);
+    const temporizador = setTimeout(() => reject(new Error((es ? "Chrome tardó demasiado en abrir." : "Chrome took too long to open."))), 20_000);
     temporizador.unref();
 
     const alSalir = (codigo) => {
       clearTimeout(temporizador);
-      reject(new Error(`Chrome closed before starting (code ${codigo}).`));
+      reject(new Error((es ? `Chrome se cerró antes de iniciar (código ${codigo}).` : `Chrome closed before starting (code ${codigo}).`)));
     };
     proc.once("exit", alSalir);
 
@@ -440,7 +447,7 @@ async function abrirChromeOculto(chromePath) {
   registro.ws = ws;
 
   await new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error("Could not connect to the Chrome WebSocket.")), 10_000);
+    const t = setTimeout(() => reject(new Error((es ? "No se pudo conectar al WebSocket de Chrome." : "Could not connect to the Chrome WebSocket."))), 10_000);
     t.unref();
     ws.onopen = () => {
       clearTimeout(t);
@@ -448,7 +455,7 @@ async function abrirChromeOculto(chromePath) {
     };
     ws.onerror = () => {
       clearTimeout(t);
-      reject(new Error("Error connecting to the Chrome WebSocket."));
+      reject(new Error((es ? "Error conectando al WebSocket de Chrome." : "Error connecting to the Chrome WebSocket.")));
     };
   });
 
@@ -490,18 +497,18 @@ async function abrirChromeOculto(chromePath) {
     }
   };
 
-  ws.onclose = () => rechazarTodo("The CDP connection was closed.");
-  ws.onerror = () => rechazarTodo("CDP connection error.");
+  ws.onclose = () => rechazarTodo((es ? "Se cerró la conexión CDP." : "The CDP connection was closed."));
+  ws.onerror = () => rechazarTodo((es ? "Error en la conexión CDP." : "CDP connection error."));
 
   function cdp(method, params = {}, timeoutMs = TIMEOUT_CDP_MS) {
     return new Promise((resolve, reject) => {
       if (ws.readyState !== WebSocket.OPEN) {
-        return reject(new Error(`CDP closed while calling ${method}`));
+        return reject(new Error((es ? `CDP cerrado al llamar ${method}` : `CDP closed while calling ${method}`)));
       }
       const id = ++seq;
       const t = setTimeout(() => {
         pendientes.delete(id);
-        reject(new Error(`CDP timed out: ${method}`));
+        reject(new Error((es ? `Tiempo agotado en CDP: ${method}` : `CDP timed out: ${method}`)));
       }, timeoutMs);
       t.unref();
       pendientes.set(id, { resolve, reject, t });
@@ -529,7 +536,7 @@ async function abrirChromeOculto(chromePath) {
       const desc =
         r.exceptionDetails.exception?.description ||
         r.exceptionDetails.text ||
-        "Error evaluating JS in the page";
+        (es ? "Error evaluando JS en la página" : "Error evaluating JS in the page");
       throw new Error(desc.split("\n")[0]);
     }
     return r?.result?.value;
@@ -567,7 +574,7 @@ async function abrirChromeOculto(chromePath) {
 // ============================================================================
 
 // Bloquea WebSocket hacia fuera como refuerzo adicional a Fetch.enable y DNS.
-function scriptBloqueoWebSocket(hostsPermitidos) {
+function scriptBloqueoWebSocket(es, hostsPermitidos) {
   const permitidos = new Set(hostsPermitidos);
   const WSOriginal = window.WebSocket;
   if (!WSOriginal) return;
@@ -575,10 +582,10 @@ function scriptBloqueoWebSocket(hostsPermitidos) {
     try {
       const u = new URL(url, location.href);
       if (!permitidos.has(u.hostname)) {
-        throw new Error("External connection blocked during tests.");
+        throw new Error((es ? "Conexión externa bloqueada en pruebas." : "External connection blocked during tests."));
       }
     } catch {
-      throw new Error("External connection blocked during tests.");
+      throw new Error((es ? "Conexión externa bloqueada en pruebas." : "External connection blocked during tests."));
     }
     return protocolos !== undefined ? new WSOriginal(url, protocolos) : new WSOriginal(url);
   };
@@ -590,7 +597,7 @@ function scriptBloqueoWebSocket(hostsPermitidos) {
 }
 
 // Obtiene la firma de la pantalla actual: títulos visibles + cantidad de botones.
-function obtenerFirmaPantallaEnPagina() {
+function obtenerFirmaPantallaEnPagina(es) {
   const esVisible = (el) => {
     const st = getComputedStyle(el);
     if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
@@ -619,7 +626,7 @@ function obtenerFirmaPantallaEnPagina() {
   const ruta = (location.pathname || "/") + (location.hash || "");
   const nombre = titulos.length
     ? titulos.slice(0, 2).join(" — ")
-    : (document.title || "").trim() || ruta || "Home";
+    : (document.title || "").trim() || ruta || (es ? "Inicio" : "Home");
   const firma = `${titulos.join(" | ") || ruta} :: ${cantBotones}`;
 
   return {
@@ -634,7 +641,7 @@ function obtenerFirmaPantallaEnPagina() {
 }
 
 // Mide todos los problemas visuales/táctiles de la pantalla actual.
-function medirPantallaEnPagina() {
+function medirPantallaEnPagina(es) {
   // When something overflows, mobile Chrome grows innerWidth until it fits and the bug vanishes.
   // The width of the root element is still the width of the phone.
   const W = Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth);
@@ -706,7 +713,7 @@ function medirPantallaEnPagina() {
       tipo: "se_sale",
       textoBoton: txt || etiquetaSimple(el),
       claveElem: txt || etiquetaSimple(el),
-      quePasa: `Overflows ${exceso} px to the right (${etiquetaSimple(el)})`,
+      quePasa: (es ? `Se sale ${exceso} px por la derecha (${etiquetaSimple(el)})` : `Overflows ${exceso} px to the right (${etiquetaSimple(el)})`),
     });
     if (seSale.length >= 12) break;
   }
@@ -760,7 +767,7 @@ function medirPantallaEnPagina() {
       tipo: "cortado",
       textoBoton: muestra,
       claveElem: muestra,
-      quePasa: `Clipped text (${falta} px hidden, no ellipsis)`,
+      quePasa: (es ? `Texto cortado (${falta} px ocultos, sin puntos suspensivos)` : `Clipped text (${falta} px hidden, no ellipsis)`),
     });
     if (cortados.length >= 12) break;
   }
@@ -848,7 +855,7 @@ function medirPantallaEnPagina() {
           tipo: "chico",
           textoBoton: txt,
           claveElem: txt,
-          quePasa: `Tap target too small (${Math.round(b.width)}×${Math.round(b.height)} px; minimum 40×40 px)`,
+          quePasa: (es ? `Botón muy chico (${Math.round(b.width)}×${Math.round(b.height)} px; mínimo 40×40 px)` : `Tap target too small (${Math.round(b.width)}×${Math.round(b.height)} px; minimum 40×40 px)`),
         });
       }
     }
@@ -874,7 +881,7 @@ function medirPantallaEnPagina() {
             tipo: "tapado",
             textoBoton: txt,
             claveElem: txt,
-            quePasa: `Covered at its center by ${etiquetaSimple(encima)}${quien && quien !== etiquetaSimple(encima) ? ` («${quien}»)` : ""}`,
+            quePasa: (es ? `Tapado en el centro por ${etiquetaSimple(encima)}${quien && quien !== etiquetaSimple(encima) ? ` («${quien}»)` : ""}` : `Covered at its center by ${etiquetaSimple(encima)}${quien && quien !== etiquetaSimple(encima) ? ` («${quien}»)` : ""}`),
           });
         }
       }
@@ -1023,7 +1030,7 @@ function medirPantallaEnPagina() {
         tipo: "contraste",
         textoBoton: muestra,
         claveElem: muestra,
-        quePasa: `Contrast ${ratio.toFixed(1)}:1 (minimum 4.5:1) on ${Math.round(tamLetra)} px text (${aHex(fgFinal)} on ${aHex(infoFondo.fondo)})`,
+        quePasa: (es ? `Contraste ${ratio.toFixed(1)}:1 (mínimo 4,5:1) en letra de ${Math.round(tamLetra)} px (${aHex(fgFinal)} sobre ${aHex(infoFondo.fondo)})` : `Contrast ${ratio.toFixed(1)}:1 (minimum 4.5:1) on ${Math.round(tamLetra)} px text (${aHex(fgFinal)} on ${aHex(infoFondo.fondo)})`),
       });
       if (contrastes.length >= 12) break;
     }
@@ -1359,8 +1366,8 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
   const limite = inicio + TOPE_POR_CELULAR_MS;
   const sinTiempo = () => Date.now() >= limite - 1500;
 
-  const etiquetaCelular = `${tarea.dispositivo.nombre} (${tarea.tema === "oscuro" ? "dark" : "light"})`;
-  const etiquetaLetraGrande = `${tarea.dispositivo.nombre} (${tarea.tema === "oscuro" ? "dark" : "light"}, large text)`;
+  const etiquetaCelular = (es ? `${tarea.dispositivo.nombre} (${tarea.tema})` : `${tarea.dispositivo.nombre} (${tarea.tema === "oscuro" ? "dark" : "light"})`);
+  const etiquetaLetraGrande = (es ? `${tarea.dispositivo.nombre} (${tarea.tema}, letra grande)` : `${tarea.dispositivo.nombre} (${tarea.tema === "oscuro" ? "dark" : "light"}, large text)`);
   const slugBase = `${tarea.dispositivo.id}-${tarea.tema}`;
 
   const resultado = {
@@ -1394,7 +1401,7 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
 
     const urlsBloqueadas = new Set();
     let ultimoBloqueoMs = 0;
-    let pantallaActual = { firma: "inicio", nombre: "Inicio", foto: "" };
+    let pantallaActual = { firma: "inicio", nombre: es ? "Inicio" : "Home", foto: "" };
     let ultimoBotonTocado = "";
     const erroresVistosEnPantalla = new Set();
 
@@ -1414,7 +1421,7 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
 
     const esRuidoDeBloqueo = (texto, url) => {
       const t = String(texto || "");
-      if (/ERR_BLOCKED_BY_CLIENT|ERR_NAME_NOT_RESOLVED|External connection blocked during tests/i.test(t)) return true;
+      if (/ERR_BLOCKED_BY_CLIENT|ERR_NAME_NOT_RESOLVED|Conexión externa bloqueada en pruebas|External connection blocked during tests/i.test(t)) return true;
       if (url && (/favicon\.ico/i.test(url) || urlsBloqueadas.has(url) || !esUrlPermitida(url))) return true;
       // Si acabamos de bloquear una petición externa, el rechazo "Failed to fetch" es efecto del bloqueo, no un fallo de la app.
       if (Date.now() - ultimoBloqueoMs < 2500 && /Failed to fetch|NetworkError|Load failed/i.test(t)) return true;
@@ -1458,7 +1465,7 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
 
     on("Runtime.exceptionThrown", (p) => {
       const det = p.exceptionDetails || {};
-      const msg = det.exception?.description?.split("\n")[0] || det.text || "JavaScript error";
+      const msg = det.exception?.description?.split("\n")[0] || det.text || (es ? "Error de JavaScript" : "JavaScript error");
       registrarErrorApp(msg, det.url || "");
     });
 
@@ -1476,7 +1483,7 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
       if (e.level !== "error") return;
       // Los errores de fuente "javascript" ya llegan por Runtime.exceptionThrown.
       if (e.source === "javascript") return;
-      registrarErrorApp(`${e.text || "Browser error"}${e.url ? " (" + e.url + ")" : ""}`, e.url || "");
+      registrarErrorApp(`${e.text || (es ? "Error de navegador" : "Browser error")}${e.url ? " (" + e.url + ")" : ""}`, e.url || "");
     });
 
     // --- Inicialización CDP ---
@@ -1485,7 +1492,7 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
     await cdp("Page.enable");
     await cdp("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
     await cdp("Page.addScriptToEvaluateOnNewDocument", {
-      source: `(${scriptBloqueoWebSocket.toString()})(${JSON.stringify([...HOSTS_PERMITIDOS])})`,
+      source: `(${scriptBloqueoWebSocket.toString()})(${es}, ${JSON.stringify([...HOSTS_PERMITIDOS])})`,
     });
 
     await cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
@@ -1575,7 +1582,7 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
     const inspeccionarSiEsNueva = async () => {
       let info;
       try {
-        info = await evaluar(`(${obtenerFirmaPantallaEnPagina.toString()})()`);
+        info = await evaluar(`(${obtenerFirmaPantallaEnPagina.toString()})(${es})`);
       } catch {
         return null;
       }
@@ -1594,7 +1601,7 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
 
       let medicion;
       try {
-        medicion = await evaluar(`(${medirPantallaEnPagina.toString()})()`);
+        medicion = await evaluar(`(${medirPantallaEnPagina.toString()})(${es})`);
       } catch {
         medicion = { alto: info.alto, hallazgos: [] };
       }
@@ -1622,7 +1629,7 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
           await evaluar(`(${aplicarLetraGrandeEnPagina.toString()})(1.3)`);
           await evaluar("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
           await dormir(80);
-          const medGrande = await evaluar(`(${medirPantallaEnPagina.toString()})()`);
+          const medGrande = await evaluar(`(${medirPantallaEnPagina.toString()})(${es})`);
           if (medGrande?.hallazgos?.length) {
             const fotoGrande = await guardarFoto(
               `${slugBase}-grande-p${contadorFotos}.png`,
@@ -1670,7 +1677,7 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
           if (/Illegal return statement/i.test(err.message)) {
             await evaluar(`(async () => {\n${codigoPreparar}\n})()`, { timeoutMs: 25_000 });
           } else {
-            registrarErrorApp(`Error in --setup: ${err.message}`);
+            registrarErrorApp((es ? `Error en --setup: ${err.message}` : `Error in --setup: ${err.message}`));
           }
         }
         await esperarCarga();
@@ -1781,7 +1788,7 @@ async function probarUnCelular({ tarea, urlBase, origenBase, rutas, pasos, semil
             if (fotoAntes && fotoDespues && fotoAntes === fotoDespues) {
               resultado.hallazgos.push({
                 tipo: "dudoso",
-                quePasa: "Tapping it changed neither the screen, the content nor the focus",
+                quePasa: (es ? "Al tocarlo no cambió la pantalla, el contenido ni el foco" : "Tapping it changed neither the screen, the content nor the focus"),
                 pantalla: pantallaActual.nombre,
                 celular: etiquetaCelular,
                 textoBoton: elegido.texto,
@@ -1864,7 +1871,7 @@ function agruparHallazgos(resultadosCelulares) {
           tipo: h.tipo,
           etiquetaTipo: ETIQUETA_SINGULAR.get(h.tipo) || h.tipo,
           quePasa: h.quePasa,
-          pantalla: h.pantalla || "Home",
+          pantalla: h.pantalla || (es ? "Inicio" : "Home"),
           celularesSet: new Set(),
           veces: 0,
           textoBoton: h.textoBoton || "",
@@ -1944,49 +1951,49 @@ function generarInformeHtml(informe) {
             .join(" ");
           const fotoHtml = f.foto
             ? `<a class="foto-link" href="${escaparHtml(f.foto)}" target="_blank" rel="noopener noreferrer">
-                <img src="${escaparHtml(f.foto)}" alt="Screenshot of ${escaparHtml(f.pantalla)}" loading="lazy">
+                <img src="${escaparHtml(f.foto)}" ${(es ? `alt="Captura de ` : `alt="Screenshot of `)}${escaparHtml(f.pantalla)}" loading="lazy">
               </a>`
-            : `<span class="sin-foto">No photo</span>`;
+            : `<span class="sin-foto"${(es ? `>Sin foto<` : `>No photo<`)}/span>`;
 
           return `<tr data-tipo="${escaparHtml(f.tipo)}">
-            <td data-label="What happens">
+            <td ${(es ? `data-label="Qué pasa"` : `data-label="What happens"`)}>
               <span class="insignia ins-${escaparHtml(f.tipo)}">${escaparHtml(f.etiquetaTipo)}</span>
               <div class="que-pasa">${escaparHtml(f.quePasa)}</div>
             </td>
-            <td data-label="Screen">${escaparHtml(f.pantalla)}</td>
-            <td data-label="Button / text">${f.textoBoton ? `<code>${escaparHtml(f.textoBoton)}</code>` : `<span class="suave">—</span>`}</td>
-            <td data-label="Phones"><div class="lista-cel">${chipsCel}</div></td>
-            <td data-label="Times" class="num">${f.veces}</td>
-            <td data-label="Photo">${fotoHtml}</td>
+            <td ${(es ? `data-label="Pantalla"` : `data-label="Screen"`)}>${escaparHtml(f.pantalla)}</td>
+            <td ${(es ? `data-label="Botón / texto"` : `data-label="Button / text"`)}>${f.textoBoton ? `<code>${escaparHtml(f.textoBoton)}</code>` : `<span class="suave">—</span>`}</td>
+            <td ${(es ? `data-label="Celulares"` : `data-label="Phones"`)}><div class="lista-cel">${chipsCel}</div></td>
+            <td ${(es ? `data-label="Veces"` : `data-label="Times"`)} class="num">${f.veces}</td>
+            <td ${(es ? `data-label="Foto"` : `data-label="Photo"`)}>${fotoHtml}</td>
           </tr>`;
         })
         .join("\n")
-    : `<tr><td colspan="6" class="vacio">No issues found on the phones tested.</td></tr>`;
+    : `<tr><td colspan="6" class="vacio">${(es ? `No se encontraron fallos en los celulares probados.` : `No issues found on the phones tested.`)}</td></tr>`;
 
   const resumenCelularesHtml = celulares
     .map((c) => {
       const estado = c.errorTecnico
-        ? `Technical failure: ${c.errorTecnico}`
+        ? (es ? `Fallo técnico: ${c.errorTecnico}` : `Technical failure: ${c.errorTecnico}`)
         : c.tiempoAgotado
-          ? "Hit the 90 s limit"
-          : "Done";
+          ? (es ? "Tope de 90 s alcanzado" : "Hit the 90 s limit")
+          : (es ? "Listo" : "Done");
       return `<tr>
-        <td data-label="Phone">${escaparHtml(c.nombre)}${c.conLetraGrande ? " + large text" : ""}</td>
-        <td data-label="Screens" class="num">${c.pantallasVistas}</td>
-        <td data-label="Taps" class="num">${c.toques}</td>
-        <td data-label="Blocked" class="num">${c.peticionesBloqueadas}</td>
-        <td data-label="Time" class="num">${(c.duracionMs / 1000).toFixed(1)} s</td>
-        <td data-label="Status">${escaparHtml(estado)}</td>
+        <td ${(es ? `data-label="Celular"` : `data-label="Phone"`)}>${escaparHtml(c.nombre)}${c.conLetraGrande ? (es ? " + letra grande" : " + large text") : ""}</td>
+        <td ${(es ? `data-label="Pantallas"` : `data-label="Screens"`)} class="num">${c.pantallasVistas}</td>
+        <td ${(es ? `data-label="Toques"` : `data-label="Taps"`)} class="num">${c.toques}</td>
+        <td ${(es ? `data-label="Bloqueadas"` : `data-label="Blocked"`)} class="num">${c.peticionesBloqueadas}</td>
+        <td ${(es ? `data-label="Tiempo"` : `data-label="Time"`)} class="num">${(c.duracionMs / 1000).toFixed(1)} s</td>
+        <td ${(es ? `data-label="Estado"` : `data-label="Status"`)}>${escaparHtml(estado)}</td>
       </tr>`;
     })
     .join("\n");
 
   return `<!doctype html>
-<html lang="en">
+${(es ? `<html lang="es">` : `<html lang="en">`)}
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tapcheck report</title>
+${(es ? `<title>Informe de pruebas en celulares</title>` : `<title>tapcheck report</title>`)}
 <style>
   :root {
     --fondo: #f6f7f9;
@@ -2188,35 +2195,35 @@ function generarInformeHtml(informe) {
 <div class="contenedor">
   <header>
     <div>
-      <h1>tapcheck report</h1>
+      ${(es ? `<h1>Pruebas en celulares</h1>` : `<h1>tapcheck report</h1>`)}
       <div class="meta">${escaparHtml(sitio)} · ${escaparHtml(fecha)}</div>
     </div>
-    <button class="btn-tema" type="button" id="cambiarTema">Switch theme</button>
+    <button class="btn-tema" type="button" id="cambiarTema"${(es ? `>Cambiar tema<` : `>Switch theme<`)}/button>
   </header>
 
-  <section class="resumen" aria-label="Summary">
-    <div class="caja"><div class="caja-num">${resumen.celularesProbados}</div><div class="caja-lbl">Phones tested</div></div>
-    <div class="caja"><div class="caja-num">${resumen.pantallasVistas}</div><div class="caja-lbl">Screens seen</div></div>
-    <div class="caja"><div class="caja-num">${resumen.toques}</div><div class="caja-lbl">Taps</div></div>
-    <div class="caja"><div class="caja-num">${resumen.fallosAgrupados}</div><div class="caja-lbl">Issues (${resumen.fallosTotales} times)</div></div>
-    <div class="caja"><div class="caja-num">${resumen.peticionesBloqueadas}</div><div class="caja-lbl">External requests blocked</div></div>
+  <section class="resumen" ${(es ? `aria-label="Resumen"` : `aria-label="Summary"`)}>
+    <div class="caja"><div class="caja-num">${resumen.celularesProbados}</div><div class="caja-lbl"${(es ? `>Celulares probados<` : `>Phones tested<`)}/div></div>
+    <div class="caja"><div class="caja-num">${resumen.pantallasVistas}</div><div class="caja-lbl"${(es ? `>Pantallas vistas<` : `>Screens seen<`)}/div></div>
+    <div class="caja"><div class="caja-num">${resumen.toques}</div><div class="caja-lbl"${(es ? `>Toques</div>` : `>Taps</div>`)}</div>
+    <div class="caja"><div class="caja-num">${resumen.fallosAgrupados}</div><div class="caja-lbl"${(es ? `>Fallos agrupados (${resumen.fallosTotales} veces)<` : `>Issues (${resumen.fallosTotales} times)<`)}/div></div>
+    <div class="caja"><div class="caja-num">${resumen.peticionesBloqueadas}</div><div class="caja-lbl"${(es ? `>Peticiones externas bloqueadas<` : `>External requests blocked<`)}/div></div>
   </section>
 
-  <section class="filtros" aria-label="Filter by issue type">
-    <button class="chip activo" type="button" data-filtro="todos"><span class="chip-num">${resumen.fallosAgrupados}</span><span>All</span></button>
+  <section class="filtros" ${(es ? `aria-label="Filtrar por tipo de fallo"` : `aria-label="Filter by issue type"`)}>
+    <button class="chip activo" type="button" data-filtro="todos"><span class="chip-num">${resumen.fallosAgrupados}</span>${(es ? `<span>Todos</span>` : `<span>All</span>`)}</button>
     ${tarjetasTipos}
   </section>
 
-  <section class="panel" aria-label="Issues found">
+  <section class="panel" ${(es ? `aria-label="Fallos encontrados"` : `aria-label="Issues found"`)}>
     <table>
       <thead>
         <tr>
-          <th>What happens</th>
-          <th>Screen</th>
-          <th>Button / text</th>
-          <th>On which phones</th>
-          <th class="num">Times</th>
-          <th>Photo</th>
+          ${(es ? `<th>Qué pasa</th>` : `<th>What happens</th>`)}
+          ${(es ? `<th>Pantalla</th>` : `<th>Screen</th>`)}
+          ${(es ? `<th>Botón / texto</th>` : `<th>Button / text</th>`)}
+          ${(es ? `<th>En qué celulares</th>` : `<th>On which phones</th>`)}
+          ${(es ? `<th class="num">Veces</th>` : `<th class="num">Times</th>`)}
+          ${(es ? `<th>Foto</th>` : `<th>Photo</th>`)}
         </tr>
       </thead>
       <tbody id="tablaFallos">
@@ -2226,16 +2233,16 @@ function generarInformeHtml(informe) {
   </section>
 
   <details>
-    <summary>Details per phone (${celulares.length})</summary>
+    <summary>${(es ? `Detalle por celular (` : `Details per phone (`)}${celulares.length})</summary>
     <table>
       <thead>
         <tr>
-          <th>Phone</th>
-          <th class="num">Screens</th>
-          <th class="num">Taps</th>
-          <th class="num">Blocked</th>
-          <th class="num">Time</th>
-          <th>Status</th>
+          ${(es ? `<th>Celular</th>` : `<th>Phone</th>`)}
+          ${(es ? `<th class="num">Pantallas</th>` : `<th class="num">Screens</th>`)}
+          ${(es ? `<th class="num">Toques</th>` : `<th class="num">Taps</th>`)}
+          ${(es ? `<th class="num">Bloqueadas</th>` : `<th class="num">Blocked</th>`)}
+          ${(es ? `<th class="num">Tiempo</th>` : `<th class="num">Time</th>`)}
+          ${(es ? `<th>Estado</th>` : `<th>Status</th>`)}
         </tr>
       </thead>
       <tbody>
@@ -2282,7 +2289,7 @@ async function main() {
   if (opts.preparar) {
     const rutaPrep = path.resolve(opts.preparar);
     if (!fs.existsSync(rutaPrep)) {
-      throw new Error(`The --setup file does not exist: ${rutaPrep}`);
+      throw new Error((es ? `No existe el archivo de --setup: ${rutaPrep}` : `The --setup file does not exist: ${rutaPrep}`));
     }
     codigoPreparar = fs.readFileSync(rutaPrep, "utf8");
   }
@@ -2344,17 +2351,17 @@ async function main() {
     fs.writeFileSync(rutaHtml, generarInformeHtml(informe), "utf8");
 
     // En la consola solo imprimimos el resumen pedido.
-    console.log(`Phones tested: ${resumen.celularesProbados}${resumen.celularesConFalloTecnico ? ` (${resumen.celularesConFalloTecnico} with a technical failure)` : ""}`);
-    console.log(`Screens seen: ${resumen.pantallasVistas}`);
-    console.log(`Taps: ${resumen.toques}`);
+    console.log((es ? `Celulares probados: ${resumen.celularesProbados}${resumen.celularesConFalloTecnico ? ` (${resumen.celularesConFalloTecnico} con fallo técnico)` : ""}` : `Phones tested: ${resumen.celularesProbados}${resumen.celularesConFalloTecnico ? ` (${resumen.celularesConFalloTecnico} with a technical failure)` : ""}`));
+    console.log((es ? `Pantallas vistas: ${resumen.pantallasVistas}` : `Screens seen: ${resumen.pantallasVistas}`));
+    console.log((es ? `Toques: ${resumen.toques}` : `Taps: ${resumen.toques}`));
     console.log(
-      "Issues by type: " +
+      (es ? "Fallos por tipo: " : "Issues by type: ") +
         TIPOS_FALLO.map((t) => `${t.etiqueta.toLowerCase()} ${resumen.porTipo[t.clave] || 0}`).join(", ")
     );
     // Sin toques no se probó nada: que un «0 fallos» no parezca un aprobado.
     const sinTocar = informe.celulares.filter((x) => !x.toques).length;
     if (sinTocar) {
-      console.log(`WARNING: nothing could be tapped on ${sinTocar} phones. This run does not count as a test.`);
+      console.log((es ? `OJO: en ${sinTocar} celulares no se pudo tocar nada. Esta corrida no vale como prueba.` : `WARNING: nothing could be tapped on ${sinTocar} phones. This run does not count as a test.`));
       process.exitCode = 3;
     }
   } finally {

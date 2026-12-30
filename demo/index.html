@@ -25,8 +25,20 @@
   <div class="card"><button>Subscribe</button> <button onclick="total.price()">Checkout</button></div>
 </main>
 <script>
+  const lang = new URLSearchParams(location.search).get('lang') || document.documentElement.dataset.lang || navigator.language;
+  const es = /^es/i.test(lang);
+  const labels = {
+    'Corner Bakery':'Panadería de la esquina', 'Fresh every morning at 7':'Pan fresco cada mañana a las 7',
+    Sourdough:'Pan de masa madre', 'Baked for 45 minutes in a stone oven':'Horneado 45 minutos en horno de piedra',
+    'Add to cart':'Añadir al carrito', Half:'Mitad', 'Half loaf':'Medio pan', 'Cinnamon rolls':'Rollos de canela',
+    Rolls:'Rollos', 'Box of six, still warm.':'Caja de seis, aún calientes.', 'Open cart':'Abrir carrito',
+    'Your cart is empty.':'Tu carrito está vacío.', Subscribe:'Suscríbete', Checkout:'Ver total'
+  };
+  const label = s => es && labels[s] || s;
+  document.documentElement.lang = es ? 'es' : 'en';
+  for (const el of document.querySelectorAll('title,h1,p,b,button')) el.textContent = label(el.textContent);
   const items = [];
-  function add(name) { items.push(name); show(); }
-  function show() { document.getElementById('cart').textContent = items.length ? items.join(', ') : 'Your cart is empty.'; }
+  function add(name) { items.push(label(name)); show(); }
+  function show() { document.getElementById('cart').textContent = items.length ? items.join(', ') : label('Your cart is empty.'); }
 </script>
 </html>
